@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediGuard IoT | Akıllı İlaç Yönetimi & Sensör Füzyon Platformu</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Tone.js (Sesli İkaz Simülasyonu) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Göz Yormayan Yumuşak Geçişler & Özel Stiller */
+        body {
+            transition: background-color 0.35s ease, color 0.35s ease;
+        }
+
+        /* Simülasyon Animasyonları */
+        @keyframes pulse-cyan {
+            0% { box-shadow: 0 0 0 0 rgba(14, 165, 233, 0.65); }
+            70% { box-shadow: 0 0 0 14px rgba(14, 165, 233, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(14, 165, 233, 0); }
+        }
+        @keyframes pulse-rose {
+            0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.7); }
+            70% { box-shadow: 0 0 0 14px rgba(244, 63, 94, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+        }
+        @keyframes float-soft {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+        }
+        @keyframes shake-soft {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-1.5deg); }
+            75% { transform: rotate(1.5deg); }
+        }
+
+        .anim-led-cyan { animation: pulse-cyan 1.8s infinite; }
+        .anim-led-rose { animation: pulse-rose 1.1s infinite; }
+        .anim-float { animation: float-soft 2.6s ease-in-out infinite; }
+        .anim-shake { animation: shake-soft 0.45s ease-in-out infinite; }
+
+        .ir-line {
+            background: linear-gradient(90deg, transparent, #f43f5e, #fda4af, #f43f5e, transparent);
+            box-shadow: 0 0 8px rgba(244, 63, 94, 0.6);
+        }
+        .ir-line-ok {
+            background: repeating-linear-gradient(90deg, #10b981 0, #10b981 8px, transparent 8px, transparent 16px);
+        }
+
+        .lid-panel {
+            transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease;
+            transform-origin: top center;
+        }
+        .lid-opened {
+            transform: perspective(400px) rotateX(68deg) translateY(-10px);
+            opacity: 0.25;
+        }
+        .cup-body {
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .cup-tilted {
+            transform: rotate(-28deg) translateY(-5px);
+        }
+
+        /* Özel Kaydırma Çubuğu */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 99px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-[#0B1120] dark:text-slate-100 antialiased selection:bg-sky-500/20 selection:text-sky-600 dark:selection:text-sky-300">
+
+    <!-- =========================================================================
+         1. SABİT ÜST GEZİNME ÇUBUĞU (NAVBAR) & TEMA DEĞİŞTİRİCİ
+         ========================================================================= -->
+    <header class="sticky top-0 z-40 backdrop-blur-md bg-white/85 dark:bg-[#0B1120]/85 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <!-- Marka Kimliği -->
+            <a href="#hero" class="flex items-center gap-3 group">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-600 to-teal-500 flex items-center justify-center text-white shadow-sm">
+                    <i data-lucide="shield-check" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <span class="font-bold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white block leading-none">MediGuard IoT</span>
+                    <span class="text-[11px] font-medium text-sky-600 dark:text-sky-400">Akıllı İlaç Takip Sistemi</span>
+                </div>
+            </a>
+
+            <!-- Masaüstü Menü -->
+            <nav class="hidden md:flex items-center gap-1 text-xs font-semibold">
+                <a href="#nasil-calisir" class="px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">Nasıl Çalışır?</a>
+                <a href="#simulasyon" class="px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">Canlı Deneme</a>
+                <a href="#sunum" class="px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">Sunum</a>
+                <a href="#kimler-icin" class="px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">Kimler İçin?</a>
+                <a href="#sss" class="px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">Sık Sorulanlar</a>
+            </nav>
+
+            <!-- Sağ Kontroller: Açık/Koyu Tema Anahtarı & Mobil Menü -->
+            <div class="flex items-center gap-2">
+                <button id="themeToggleBtn" onclick="toggleTheme()" aria-label="Temayı Değiştir" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+                    <i id="themeIcon" data-lucide="sun" class="w-4 h-4 text-amber-500"></i>
+                    <span id="themeLabel" class="hidden sm:inline">Açık Tema</span>
+                </button>
+
+                <button onclick="toggleMobileMenu()" class="md:hidden p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700" aria-label="Menü">
+                    <i data-lucide="menu" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobil Açılır Menü -->
+        <div id="mobileMenu" class="hidden md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] px-4 py-3 space-y-1 text-xs font-semibold">
+            <a href="#nasil-calisir" onclick="toggleMobileMenu()" class="block px-3 py-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Nasıl Çalışır?</a>
+            <a href="#simulasyon" onclick="toggleMobileMenu()" class="block px-3 py-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Canlı Deneme</a>
+            <a href="#sunum" onclick="toggleMobileMenu()" class="block px-3 py-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Sunum</a>
+            <a href="#kimler-icin" onclick="toggleMobileMenu()" class="block px-3 py-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Kimler İçin?</a>
+            <a href="#sss" onclick="toggleMobileMenu()" class="block px-3 py-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Sık Sorulanlar</a>
+        </div>
+    </header>
+
+    <!-- =========================================================================
+         2. GİRİŞ BÖLÜMÜ (HERO) & ÖZET DEĞER ÖNERİSİ
+         ========================================================================= -->
+    <section id="hero" class="relative overflow-hidden border-b border-slate-200/70 dark:border-slate-800/70 bg-gradient-to-b from-sky-50/70 via-white to-slate-50 dark:from-[#0F172A] dark:via-[#0B1120] dark:to-[#0B1120] py-12 sm:py-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-3xl space-y-5">
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-sky-100/80 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/20 text-sky-700 dark:text-sky-300 text-xs font-semibold">
+                    <span class="w-2 h-2 rounded-full bg-sky-500 animate-pulse"></span>
+                    Yaşlı ve Kronik Hastalar İçin Güvenli İlaç Takibi
+                </div>
+
+                <h1 class="text-3xl sm:text-4xl lg:text-[42px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15]">
+                    İlaç Saatlerini Unutma ve Yanlış Doz Riskini <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-600 to-teal-500 dark:from-sky-400 dark:to-teal-300">Ortadan Kaldırın</span>
+                </h1>
+
+                <p class="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
+                    <strong>MediGuard IoT</strong>; akıllı telefon veya internet kurulumu gerektirmeyen, ışıklı ve sesli uyarılarla ilacın zamanında alınmasını sağlayan ve ilaç unutulduğunda hasta yakınına anında haber veren erişilebilir bir akıllı ilaç kutusudur.
+                </p>
+
+                <div class="flex flex-wrap items-center gap-3 pt-1">
+                    <a href="#simulasyon" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm shadow-md shadow-sky-600/20 transition">
+                        <i data-lucide="play-circle" class="w-4 h-4"></i>
+                        Cihazı Canlı Dene
+                    </a>
+                    <a href="#nasil-calisir" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-semibold text-sm transition">
+                        <i data-lucide="help-circle" class="w-4 h-4 text-sky-600 dark:text-sky-400"></i>
+                        Nasıl Çalışır?
+                    </a>
+                </div>
+
+                <!-- 3 Temel Fayda Özeti -->
+                <div class="grid grid-cols-3 gap-3 pt-4 border-t border-slate-200/80 dark:border-slate-800/80">
+                    <div class="p-3 rounded-2xl bg-white/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
+                        <div class="text-base sm:text-lg font-extrabold text-sky-600 dark:text-sky-400">Telefon Yok</div>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Hasta için sıfır kurulum</div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-white/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
+                        <div class="text-base sm:text-lg font-extrabold text-teal-600 dark:text-teal-400">Tam Onay</div>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Ağırlık + akıllı bardak</div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-white/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800">
+                        <div class="text-base sm:text-lg font-extrabold text-indigo-600 dark:text-indigo-400">Anında SMS</div>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Unutulursa yakına uyarı</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================================
+         3. NASIL ÇALIŞIR? (4 ADIMLI GÜNLÜK KULLANIM AKIŞI)
+         ========================================================================= -->
+    <section id="nasil-calisir" class="py-14 sm:py-20 border-b border-slate-200/70 dark:border-slate-800/70">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-2xl mb-10">
+                <span class="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">Basit ve Güvenli Süreç</span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-1">4 Adımda Nasıl Çalışır?</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                    Hastanın hiçbir tuşa basmasına veya telefon kullanmasına gerek kalmadan ilacın alınıp alınmadığını doğrular.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400 font-extrabold text-sm flex items-center justify-center">1</div>
+                    <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">Işıklı & Sesli Hatırlatma</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        İlaç vakti geldiğinde ilgili haznenin ışığı yanar ve hastayı ürkütmeyen net bir melodi çalar.
+                    </p>
+                </div>
+
+                <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 font-extrabold text-sm flex items-center justify-center">2</div>
+                    <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">Gerçek Alım Kontrolü</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Sadece kapağın açılmasına değil, haznedeki ilacın ağırlık sensörüyle gerçekten eksildiğine bakar.
+                    </p>
+                </div>
+
+                <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-extrabold text-sm flex items-center justify-center">3</div>
+                    <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">Akıllı Bardak Onayı</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Eşlik eden akıllı bardakla su içildiğinde yutma eylemi doğrulanır ve alarm otomatik kapanır.
+                    </p>
+                </div>
+
+                <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400 font-extrabold text-sm flex items-center justify-center">4</div>
+                    <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">Unutulursa Yakına Uyarı</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        30 dakika içinde ilaç alınmazsa dahili hattı üzerinden hasta yakınının telefonuna anında SMS gönderir.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================================
+         4. CANLI DENEME SİMÜLASYONU (İNTERAKTİF DONANIM & BİLDİRİM TESTİ)
+         ========================================================================= -->
+    <section id="simulasyon" class="py-14 sm:py-20 border-b border-slate-200/70 dark:border-slate-800/70">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">Etkileşimli Deneyim</span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-1">Canlı İlaç Takip Simülatörü</h2>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                        Aşağıdaki senaryo butonlarına veya doğrudan kutu/bardak kartlarına tıklayarak cihazın tepkilerini test edin.
+                    </p>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button onclick="toggleSound()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-sky-500 transition">
+                        <i id="soundIcon" data-lucide="volume-2" class="w-4 h-4 text-sky-500"></i>
+                        <span id="soundLabel">Ses Açık</span>
+                    </button>
+                    <button onclick="resetSimulation()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:border-rose-500 transition">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        <span>Sıfırla</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4 Senaryo Adım Butonu -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm mb-6">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Test Senaryoları</span>
+                    <span id="step-guide-hint" class="text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/70 border border-sky-200 dark:border-sky-500/30 px-3 py-1 rounded-full">
+                        Başlamak için '1. İlaç Vaktini Başlat' butonuna tıklayın
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <button onclick="triggerDoseAlarm()" class="p-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-left transition shadow-sm flex items-center gap-3">
+                        <span class="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center font-bold text-sm shrink-0">1</span>
+                        <div>
+                            <div class="text-xs font-bold">İlaç Vaktini Başlat</div>
+                            <div class="text-[11px] text-sky-100">Saat 08:30 uyarısını çal</div>
+                        </div>
+                    </button>
+
+                    <button onclick="simulateFalsePositive()" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-amber-50 dark:hover:bg-amber-950/30 border border-slate-200 dark:border-slate-700 hover:border-amber-400 text-left transition flex items-center gap-3">
+                        <span class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-sm shrink-0">2</span>
+                        <div>
+                            <div class="text-xs font-bold text-amber-700 dark:text-amber-300">Sadece Kapağı Aç</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400">İlacı almadan kapatma testi</div>
+                        </div>
+                    </button>
+
+                    <button onclick="simulateFullIntake()" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 border border-slate-200 dark:border-slate-700 hover:border-emerald-400 text-left transition flex items-center gap-3">
+                        <span class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-sm shrink-0">3</span>
+                        <div>
+                            <div class="text-xs font-bold text-emerald-700 dark:text-emerald-300">İlacı Al & Su İç</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400">Tam doğrulama senaryosu</div>
+                        </div>
+                    </button>
+
+                    <button onclick="fastForwardTimeout()" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-slate-200 dark:border-slate-700 hover:border-rose-400 text-left transition flex items-center gap-3">
+                        <span class="w-7 h-7 rounded-lg bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center font-bold text-sm shrink-0">4</span>
+                        <div>
+                            <div class="text-xs font-bold text-rose-700 dark:text-rose-300">Süreyi Bitir (Unutuldu)</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400">Hasta yakınına acil uyarı</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- İnteraktif Cihaz Sahnesi ve Telefon Bildirimleri -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Sol 7 Birim: Akıllı Kutu ve Akıllı Bardak -->
+                <div class="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between pb-4 border-b border-slate-200/80 dark:border-slate-800">
+                        <div class="flex items-center gap-3">
+                            <div id="led-ring" class="w-7 h-7 rounded-full bg-slate-300 dark:bg-slate-700 border-2 border-slate-400 dark:border-slate-500 transition-all"></div>
+                            <div>
+                                <div id="main-status-title" class="text-sm font-bold text-slate-900 dark:text-white">Cihaz Beklemede</div>
+                                <div id="main-status-sub" class="text-xs text-slate-500 dark:text-slate-400">Sabah dozu için saat 08:30 bekleniyor</div>
+                            </div>
+                        </div>
+                        <div id="timer-badge" class="font-mono text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            08:30:00
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 my-5">
+                        <!-- Kutu Haznesi -->
+                        <div id="box-card" onclick="handleBoxClick()" class="cursor-pointer group bg-slate-50 dark:bg-slate-950/70 hover:bg-slate-100/70 dark:hover:bg-slate-950 border-2 border-slate-200 dark:border-slate-800 hover:border-sky-500/60 rounded-2xl p-4 transition relative overflow-hidden">
+                            <div class="flex justify-between items-center mb-3">
+                                <span class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                                    <i data-lucide="package-open" class="w-4 h-4 text-sky-500"></i>
+                                    Akıllı İlaç Haznesi
+                                </span>
+                                <span id="lid-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">Kapalı</span>
+                            </div>
+
+                            <div class="relative h-24 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 my-2 overflow-hidden flex items-center justify-center">
+                                <div id="box-lid-overlay" class="lid-panel absolute inset-0 bg-slate-200/80 dark:bg-slate-800/80 backdrop-blur-[1px] border-b-2 border-sky-500/40 z-20 flex items-center justify-center pointer-events-none">
+                                    <span class="text-[11px] font-semibold text-slate-700 dark:text-sky-200 bg-white/90 dark:bg-slate-900/90 px-2.5 py-1 rounded-full border border-slate-300 dark:border-sky-500/30 flex items-center gap-1">
+                                        <i data-lucide="lock" class="w-3 h-3"></i> Kapak Kapalı (Tıkla)
+                                    </span>
+                                </div>
+
+                                <div id="pills-visual" class="flex flex-col items-center justify-center gap-2 z-10">
+                                    <div class="flex items-center gap-3">
+                                        <span class="w-7 h-3.5 rounded-full bg-gradient-to-r from-sky-500 to-cyan-400 shadow-sm anim-float"></span>
+                                        <span class="w-4 h-4 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 shadow-sm anim-float" style="animation-delay: 0.3s;"></span>
+                                        <span class="w-7 h-3.5 rounded-full bg-gradient-to-r from-rose-500 to-pink-400 shadow-sm anim-float" style="animation-delay: 0.6s;"></span>
+                                    </div>
+                                    <span class="text-[11px] text-slate-600 dark:text-slate-300 font-medium">3 Tablet Hazır</span>
+                                </div>
+                            </div>
+
+                            <div class="mt-3">
+                                <div class="flex justify-between text-[10px] text-slate-500 dark:text-slate-400 mb-1">
+                                    <span>Hazne Çıkış Sensörü</span>
+                                    <span id="ir-label" class="text-rose-600 dark:text-rose-400 font-semibold">Bekliyor</span>
+                                </div>
+                                <div id="ir-beam-line" class="h-1.5 w-full ir-line rounded-full"></div>
+                            </div>
+                        </div>
+
+                        <!-- Akıllı Bardak -->
+                        <div id="cup-card" onclick="handleCupClick()" class="cursor-pointer group bg-slate-50 dark:bg-slate-950/70 hover:bg-slate-100/70 dark:hover:bg-slate-950 border-2 border-slate-200 dark:border-slate-800 hover:border-teal-500/60 rounded-2xl p-4 transition flex flex-col justify-between">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                                    <i data-lucide="cup-soda" class="w-4 h-4 text-teal-500"></i>
+                                    Akıllı Su Bardağı
+                                </span>
+                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20">Eşleşti</span>
+                            </div>
+
+                            <div class="h-24 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 relative overflow-hidden flex items-center justify-center my-2">
+                                <div id="cup-container" class="cup-body w-16 h-20 rounded-b-xl rounded-t-sm border-2 border-sky-400/70 bg-slate-100 dark:bg-slate-950 relative overflow-hidden flex items-end justify-center">
+                                    <div id="water-fill" class="w-full bg-gradient-to-t from-sky-500/70 to-cyan-400/50 border-t border-sky-400 transition-all duration-500" style="height: 80%;"></div>
+                                    <span class="absolute inset-0 flex items-center justify-center text-[10px] font-mono font-bold text-slate-800 dark:text-white">SU</span>
+                                </div>
+                                <div class="ml-3 text-left">
+                                    <div id="cup-water-text" class="text-base font-mono font-bold text-sky-600 dark:text-sky-300">250 ml</div>
+                                    <div id="cup-imu-text" class="text-[11px] text-slate-500 dark:text-slate-400">Durum: Masada</div>
+                                </div>
+                            </div>
+
+                            <div class="text-[11px] font-medium text-center text-teal-600 dark:text-teal-400 mt-2">
+                                Su içme onayı için bardağa tıklayın
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 4 Kontrol Adımı Rozetleri -->
+                    <div class="bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
+                        <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-2 flex items-center justify-between">
+                            <span>Doğrulama Adımları:</span>
+                            <span id="fusion-score" class="font-mono text-xs font-bold text-slate-700 dark:text-slate-200">0 / 4 Tamam</span>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                            <div id="pill-lid" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                                <i data-lucide="circle" class="w-3.5 h-3.5 shrink-0"></i>
+                                <span>1. Kapak Açıldı</span>
+                            </div>
+                            <div id="pill-weight" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                                <i data-lucide="circle" class="w-3.5 h-3.5 shrink-0"></i>
+                                <span>2. İlaç Eksildi</span>
+                            </div>
+                            <div id="pill-ir" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                                <i data-lucide="circle" class="w-3.5 h-3.5 shrink-0"></i>
+                                <span>3. Hazneden Çıktı</span>
+                            </div>
+                            <div id="pill-cup" class="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                                <i data-lucide="circle" class="w-3.5 h-3.5 shrink-0"></i>
+                                <span>4. Su İçildi</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Ortam Sıcaklık / Nem Testi -->
+                    <div class="mt-4 pt-3 border-t border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="thermometer" class="w-4 h-4 text-amber-500"></i>
+                            <span class="text-slate-600 dark:text-slate-300 font-medium">İlaç Saklama Ortamı:</span>
+                            <span id="env-status-pill" class="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">Uygun (22°C / %45)</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <label class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                                <span>Sıcaklık:</span>
+                                <input type="range" id="temp-slider" min="18" max="35" value="22" oninput="updateEnvironment()" class="w-20 accent-sky-600 cursor-pointer">
+                                <span id="temp-val" class="font-mono text-slate-700 dark:text-slate-200 w-9">22°C</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                                <span>Nem:</span>
+                                <input type="range" id="hum-slider" min="30" max="80" value="45" oninput="updateEnvironment()" class="w-20 accent-sky-600 cursor-pointer">
+                                <span id="hum-val" class="font-mono text-slate-700 dark:text-slate-200 w-8">%45</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sağ 5 Birim: Sistem Açıklaması & Hasta Yakını Telefonu -->
+                <div class="lg:col-span-5 flex flex-col gap-5">
+                    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+                        <div class="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 mb-1.5 flex items-center gap-1.5">
+                            <i data-lucide="info" class="w-4 h-4"></i>
+                            Ne Oluyor?
+                        </div>
+                        <p id="decision-text" class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                            Cihaz beklemede. Yukarıdaki <strong>1. İlaç Vaktini Başlat</strong> butonuna basarak hastanın ilaç saatini başlatabilirsiniz.
+                        </p>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex-1 flex flex-col">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                                <i data-lucide="smartphone" class="w-4 h-4 text-sky-500"></i>
+                                Hasta Yakını Bildirim Ekranı
+                            </span>
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold">
+                                Şifreli İletişim
+                            </span>
+                        </div>
+
+                        <div class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 flex-1 flex flex-col">
+                            <div class="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-200/80 dark:border-slate-800 text-xs">
+                                <span class="font-bold text-slate-900 dark:text-white">MediGuard Aile Takip</span>
+                                <span class="text-[10px] text-slate-500 dark:text-slate-400 font-mono">Aktif</span>
+                            </div>
+
+                            <div id="mobile-notifications" class="space-y-2.5 overflow-y-auto max-h-64 pr-1">
+                                <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
+                                    <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                                        <span>Sistem Hazır</span>
+                                        <span>08:00</span>
+                                    </div>
+                                    Cihaz ev internetine gerek duymadan kendi hattıyla bağlı. Sabah dozu bekleniyor.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================================
+         4.5 İNTERAKTİF PROJE SUNUMU (15 SLAYT)
+         ========================================================================= -->
+    <section id="sunum" class="py-14 sm:py-20 border-b border-slate-200/70 dark:border-slate-800/70 bg-slate-100/40 dark:bg-slate-900/25">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">Klinik & Stratejik Sunum</span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-1">Akıllı İlaç Uyum Rehberi (15 Slayt)</h2>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                        114 farklı akıllı ilaç teknolojisinin incelendiği sunumu ileri/geri butonlarıyla inceleyebilirsiniz.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="slideCounter" class="font-mono text-xs font-bold px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200">
+                        Slayt 1 / 15
+                    </span>
+                </div>
+            </div>
+
+            <!-- Slayt Kartı -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-lg overflow-hidden">
+                <!-- İlerleme Çubuğu -->
+                <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800">
+                    <div id="slideProgressBar" class="h-full bg-gradient-to-r from-sky-500 to-teal-400 transition-all duration-300" style="width: 6.66%;"></div>
+                </div>
+
+                <!-- Slayt İçerik Alanı -->
+                <div id="slideContainer" class="p-6 sm:p-10 min-h-[340px] flex flex-col justify-between transition-opacity duration-200">
+                    <!-- JS ile doldurulur -->
+                </div>
+
+                <!-- Alt Kontrol Çubuğu -->
+                <div class="px-6 py-4 bg-slate-50 dark:bg-slate-950/70 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+                    <button onclick="changeSlide(-1)" id="prevSlideBtn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 disabled:opacity-40 transition">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                        Önceki Slayt
+                    </button>
+
+                    <!-- Hızlı Slayt Noktaları -->
+                    <div id="slideDots" class="hidden sm:flex items-center gap-1.5"></div>
+
+                    <button onclick="changeSlide(1)" id="nextSlideBtn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-sm disabled:opacity-40 transition">
+                        Sonraki Slayt
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================================
+         5. KİMLER İÇİN UYGUNDUR? (GERÇEK KULLANIM SENARYOLARI)
+         ========================================================================= -->
+    <section id="kimler-icin" class="py-14 sm:py-20 border-b border-slate-200/70 dark:border-slate-800/70 bg-slate-100/40 dark:bg-slate-900/25">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="max-w-2xl mb-10">
+                <span class="text-xs font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400">Kullanım Alanları</span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-1">Bu Sistem Kimlerin Hayatını Kolaylaştırır?</h2>
+                <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                    Karmaşık mobil uygulamalarla uğraşmak istemeyen hastalar ve uzaktan gözü arkada kalan aileler için geliştirilmiştir.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                    <div class="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                        <i data-lucide="heart-handshake" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-bold text-base text-slate-900 dark:text-white">Tek Başına Yaşayan Büyüklerimiz</h3>
+                    <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Akıllı telefon kullanmayan veya evinde internet modemi bulunmayan yaşlı bireyler hiçbir ayar yapmadan yalnızca yanan ışığa bakarak ilacını doğru saatte alır.
+                    </p>
+                </div>
+
+                <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                    <div class="w-10 h-10 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+                        <i data-lucide="pill" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-bold text-base text-slate-900 dark:text-white">Günde Çok Sayıda İlaç Kullananlar</h3>
+                    <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        "Sabah hapımı içtim mi, yoksa unuttum mu?" tereddüdünü ortadan kaldırır; aynı ilacı iki kez içme veya dozu atlama riskini önler.
+                    </p>
+                </div>
+
+                <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                        <i data-lucide="bell-ring" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-bold text-base text-slate-900 dark:text-white">Çalışan veya Uzakta Yaşayan Yakınlar</h3>
+                    <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Anne veya babasını gün içinde sürekli arayıp "İlacını içtin mi?" diye sormak zorunda kalmadan, yalnızca ilaç geciktiğinde cep telefonuna gelen uyarıyla haberdar olur.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================================
+         6. SIK SORULAN SORULAR (PRATİK CEVAPLAR)
+         ========================================================================= -->
+    <section id="sss" class="py-14 sm:py-20">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="mb-8">
+                <span class="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">Merak Edilenler</span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-1">Sık Sorulan Sorular</h2>
+            </div>
+
+            <div class="space-y-3.5">
+                <details open class="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+                    <summary class="cursor-pointer list-none flex items-center justify-between gap-4 font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                        <span>Evde internet (Wi-Fi) veya hastanın akıllı telefonu yoksa cihaz çalışır mı?</span>
+                        <i data-lucide="chevron-down" class="w-5 h-5 text-slate-400 group-open:rotate-180 transition-transform shrink-0"></i>
+                    </summary>
+                    <p class="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        Evet, sorunsuz çalışır. Cihazın içinde kendi dahili hücresel bağlantı çipi (eSIM) bulunur. Ev internetine veya hastanın telefonuna bağlanmaya gerek kalmadan doğrudan hasta yakınına bildirim gönderebilir.
+                    </p>
+                </details>
+
+                <details class="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+                    <summary class="cursor-pointer list-none flex items-center justify-between gap-4 font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                        <span>Elektrik kesilirse saat ayarı bozulur mu veya alarmlar durur mu?</span>
+                        <i data-lucide="chevron-down" class="w-5 h-5 text-slate-400 group-open:rotate-180 transition-transform shrink-0"></i>
+                    </summary>
+                    <p class="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        Hayır. Dahili yedek bataryası sayesinde elektrik kesintilerinde 48 saate kadar kesintisiz çalışmaya devam eder ve bağımsız saat çipi sayesinde doz vakitlerini asla şaşırmaz.
+                    </p>
+                </details>
+
+                <details class="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+                    <summary class="cursor-pointer list-none flex items-center justify-between gap-4 font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                        <span>Hasta kapağı açıp ilacı almadan geri kapatırsa sistem bunu anlar mı?</span>
+                        <i data-lucide="chevron-down" class="w-5 h-5 text-slate-400 group-open:rotate-180 transition-transform shrink-0"></i>
+                    </summary>
+                    <p class="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        Evet. Hazne altındaki hassas ağırlık sensörü ilacın eksilip eksilmediğini kontrol eder, akıllı bardak ise su içildiğini doğrular. İlaç kutuda kalmışsa cihaz "alındı" onayı vermez ve hatırlatmaya devam eder.
+                    </p>
+                </details>
+
+                <details class="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+                    <summary class="cursor-pointer list-none flex items-center justify-between gap-4 font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                        <span>Evde küçük çocuklar varsa ilaçlara ulaşabilir mi?</span>
+                        <i data-lucide="chevron-down" class="w-5 h-5 text-slate-400 group-open:rotate-180 transition-transform shrink-0"></i>
+                    </summary>
+                    <p class="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        Cihaz çocuk korumalı güvenlik kilidine sahiptir ve su sıçramalarına dayanıklı gövdeyle üretilmiştir. Ayrıca kutu içi sıcaklık veya nem yükseldiğinde ilaçların bozulmaması için uyarı verir.
+                    </p>
+                </details>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================================
+         7. ALT BİLGİ (FOOTER)
+         ========================================================================= -->
+    <footer class="bg-white dark:bg-[#0F172A] border-t border-slate-200 dark:border-slate-800 py-8 text-xs text-slate-500 dark:text-slate-400">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-2.5">
+                <span class="font-bold text-slate-800 dark:text-slate-200">MediGuard IoT</span>
+                <span>•</span>
+                <span>Akıllı İlaç Yönetimi ve Takip Sistemi</span>
+            </div>
+            <a href="#hero" class="text-sky-600 dark:text-sky-400 font-semibold hover:underline">Yukarı Dön ↑</a>
+        </div>
+    </footer>
+
+    <!-- =========================================================================
+         8. JAVASCRIPT UYGULAMA MANTIĞI (TEMA & CANLI SİMÜLASYON)
+         ========================================================================= -->
+    <script>
+        lucide.createIcons();
+
+        /* ---------------------------------------------------------------------
+           A. AÇIK / KOYU TEMA YÖNETİMİ (VARSAYILAN: KOYU TEMA)
+           --------------------------------------------------------------------- */
+        function initTheme() {
+            const saved = localStorage.getItem('mediguard_theme');
+            if (saved === 'light') {
+                document.documentElement.classList.remove('dark');
+                updateThemeUI(false);
+            } else {
+                document.documentElement.classList.add('dark');
+                updateThemeUI(true);
+            }
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('mediguard_theme', isDark ? 'dark' : 'light');
+            updateThemeUI(isDark);
+        }
+
+        function updateThemeUI(isDark) {
+            const icon = document.getElementById('themeIcon');
+            const label = document.getElementById('themeLabel');
+            if (icon) {
+                icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+            }
+            if (label) {
+                label.textContent = isDark ? 'Açık Tema' : 'Koyu Tema';
+            }
+            lucide.createIcons();
+        }
+
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobileMenu');
+            if (menu) menu.classList.toggle('hidden');
+        }
+
+        /* ---------------------------------------------------------------------
+           A2. İNTERAKTİF 15 SLAYTLIK SUNUM VERİSİ VE YÖNETİMİ
+           --------------------------------------------------------------------- */
+        const presentationSlides = [
+            {
+                badge: "Slayt 01 • Giriş",
+                title: "Akıllı İlaç Uyum Ürünleri (SMAP): Stratejik Sentez ve Klinik Karar Rehberi",
+                subtitle: "Yaşlanan nüfus için 114 farklı sağlık teknolojisi, donanım mimarileri ve doğru hastaya doğru cihazı eşleştirme matrisi.",
+                points: [
+                    { label: "Kapsam", text: "114 ticari ve prototip akıllı ilaç takip sisteminin kapsamlı analizi." },
+                    { label: "Hedef", text: "Klinik ekipler ve hasta yakınları için en erişilebilir ve güvenli çözümü belirlemek." }
+                ]
+            },
+            {
+                badge: "Slayt 02 • Klinik & Ekonomik Tablo",
+                title: "İlaç Uyumsuzluğunun Klinik ve Ekonomik Etkileri",
+                subtitle: "Geleneksel hap kutuları bilişsel veya fiziksel kısıtlılıkları olan hastalar için artık yeterli değildir.",
+                points: [
+                    { label: "%10 İyileşme", text: "İlaç uyumundaki her %10'luk artış; acil başvurularında %11, hastane yatışlarında %6 azalma sağlar." },
+                    { label: "Ekonomik Yük", text: "Uyumsuz her hasta sağlık sistemine yılda ortalama 3 ekstra tıbbi ziyaret ve ek maliyet getirir." },
+                    { label: "3'te 1 Risk", text: "65 yaş üstü her 3 yetişkinden 1'i en az iki kronik rahatsızlığa (çoklu ilaç riski) sahiptir." }
+                ]
+            },
+            {
+                badge: "Slayt 03 • Sistem Anatomisi",
+                title: "SMAP'in Anatomisi: Fiziksel Eylemden Dijital İçgörüye",
+                subtitle: "Üç katmanlı kapalı devre takip mimarisi:",
+                points: [
+                    { label: "1. Donanım (Fiziksel Kesişim)", text: "Kapağın açılması veya ilacın hazneden çıkması gibi fiziksel eylemi algılayan sensörler." },
+                    { label: "2. Yazılım (Gerçek Zamanlı İzleme)", text: "Veriyi Wi-Fi, LTE veya Bluetooth ile buluta taşıyarak zaman damgalı kayda dönüştüren altyapı." },
+                    { label: "3. İletişim (Hatırlatma ve Bildirim)", text: "Uyumsuzluk durumunda hasta yakınına veya klinik ekibe durumu anında raporlayan ağ." }
+                ]
+            },
+            {
+                badge: "Slayt 04 • Pazar Analizi",
+                title: "Küresel SMAP Pazar Manzarasında Durum (114 Ürün)",
+                subtitle: "Son 4 yılda piyasadaki ürün sayısı 51'den 114'e çıkarak iki katından fazla büyümüştür.",
+                points: [
+                    { label: "%70 Ticari Satışta", text: "İncelenen 114 ürünün 80'i ticari olarak kullanımda, %30'u (34 ürün) prototip aşamasındadır." },
+                    { label: "%68 Doğrudan Erişim", text: "Ürünlerin %68'i son tüketiciye açıkken, %32'si yalnızca klinik veya sağlık partnerleri üzerinden sunulur." }
+                ]
+            },
+            {
+                badge: "Slayt 05 • Ürün Sınıflandırması",
+                title: "Ürün Taksonomisi: 15 Format, 3 Ana Kategori",
+                subtitle: "Çoklu ilaç depolayan katı oral formatlar pazarın en yoğun grubunu oluşturur.",
+                points: [
+                    { label: "Katı Oral Formatlar", text: "Otomatik dispenserler, akıllı hap kutuları, ilaç tepsileri ve akıllı şişeler." },
+                    { label: "Solunum & Enjeksiyon", text: "Astım, KOAH ve diyabet hastaları için akıllı inhalerler ve enjektör kalemleri." },
+                    { label: "Sensör ve Eklentiler", text: "Geleneksel şişe kapakları, blister sensörleri ve göz damlası aparatları." }
+                ]
+            },
+            {
+                badge: "Slayt 06 • Donanım Özellikleri",
+                title: "Donanım Özellikleri ve Fiziksel Kapasite",
+                subtitle: "Polifarmasi hastaları için donanım esnekliği ve kesintisiz çalışma kritik öneme sahiptir.",
+                points: [
+                    { label: "%71 Çoklu İlaç Desteği", text: "Cihazların %71'i aynı anda birden fazla ilaç türünü depolayabilmektedir." },
+                    { label: "%81 Çift Modlu Alarm", text: "Ürünlerin %81'i hem görsel (ışık) hem de işitsel (ses/melodi) uyarı sunar." },
+                    { label: "Kilit ve Batarya", text: "Sadece %21'inde güvenlik kilidi bulunur; elektrik kesintilerine karşı 4-48 saat yedek pil gereklidir." }
+                ]
+            },
+            {
+                badge: "Slayt 07 • Yazılım Ekosistemi",
+                title: "Yazılım ve Destek Ekosistemi",
+                subtitle: "Yazılım tasarımı ve kurulum kolaylığı, cihazın terk edilme oranını doğrudan belirler.",
+                points: [
+                    { label: "%75 Hatırlatıcılar", text: "Hastanın günlük rutinini kurmasına yardımcı olan sesli ve yazılı zamanlayıcılar." },
+                    { label: "%63 Anlık Bildirimler", text: "Kaçırılan doz veya sistem hataları için doğrudan bakım verenin telefonuna giden uyarılar." },
+                    { label: "Kurulum Engeli (%76)", text: "Mevcut ürünlerin %76'sı kurulum için ek mobil uygulama gerektirir (Yaşlılar için bariyer)." }
+                ]
+            },
+            {
+                badge: "Slayt 08 • Veri Akışı",
+                title: "Bir Dozun Dijital Yolculuğu: Fiziksel Aksiyon Nasıl Veriye Dönüşür?",
+                subtitle: "4 aşamalı kesintisiz veri iletim zinciri:",
+                points: [
+                    { label: "1. İnsan Aksiyonu & 2. Aktarım", text: "İlaç alındığında sensör zaman damgası üretir; cihaz %90 Wi-Fi/Hücresel veya %10 dahili SIM ile veriyi iletir." },
+                    { label: "3. Bulut İşleme & 4. Müdahale", text: "Veri reçete takvimiyle eşleştirilir; doz atlama veya çift doz anomalisinde yakına ve kliniğe uyarı gider." }
+                ]
+            },
+            {
+                badge: "Slayt 09 • Veri Mahremiyeti",
+                title: "Veri Erişimi ve Ekosistem Güvenliği",
+                subtitle: "Sağlık verilerinin gizliliği ve hasta-yakın-hekim şeffaflığı:",
+                points: [
+                    { label: "%35 Tam Şeffaflık", text: "Hasta, bakım veren yakın ve klinisyenin veriye birlikte erişebildiği en ideal paylaşım modeli." },
+                    { label: "Güvenlik Açığı", text: "Pazardaki uygulamaların yalnızca %32'si biyometrik/PIN girişi sunar ve sadece %18,4'ü resmi regülasyon onaylıdır." }
+                ]
+            },
+            {
+                badge: "Slayt 10 • Ekstra Metrikler",
+                title: "Uyumun Ötesi: Ekstra Veri Yakalama Becerileri",
+                subtitle: "Ürünlerin %19'u ilaç takibinin yanında ek klinik ve çevresel veriler de toplar.",
+                points: [
+                    { label: "Biyometrik Sensörler", text: "Tansiyon, kan şekeri, kalp ritmi ve kilo ölçümleriyle entegrasyon." },
+                    { label: "Çevresel Faktörler", text: "Sıcaklık, nem ve bölgesel hava kalitesi verileriyle ilaç stabilitesi ve kriz takibi." }
+                ]
+            },
+            {
+                badge: "Slayt 11 • Maliyet Modelleri",
+                title: "Maliyet ve Erişim Modelleri",
+                subtitle: "Sınırlı gelirle yaşayan yaşlı nüfus için devam eden aylık abonelikler en büyük bariyerdir.",
+                points: [
+                    { label: "Tek Seferlik Satın Alma", text: "Aylık abonelik gerektirmeyen bağımsız cihazlar uzun vadede en sürdürülebilir modeldir." },
+                    { label: "Abonelik Yükü", text: "300$'ı bulan donanım bedeline ek aylık SIM ve portal ücretleri yaygınlaşmayı zorlaştırır." }
+                ]
+            },
+            {
+                badge: "Slayt 12 • Format Karşılaştırması",
+                title: "Donanım Formatlarının Karşılaştırmalı Analizi",
+                subtitle: "Polifarmasi ve aktif yaşlılar için en uygun form faktörü:",
+                points: [
+                    { label: "Akıllı Hap Kutusu", text: "Yüksek taşınabilirlik, çok kolay kurulum ve aktif yaşlılar için ideal kullanım dengesi." },
+                    { label: "Otomatik Dispenser", text: "Yüksek ilaç kapasitesi ve mekanik kilit güvenliği ile yoğun polifarmasi hastaları için ideal." }
+                ]
+            },
+            {
+                badge: "Slayt 13 • Hasta Eşleştirme",
+                title: "Doğru Hastayı Doğru Teknolojiyle Eşleştirme",
+                subtitle: "Hasta profiline göre en doğru cihaz özellikleri:",
+                points: [
+                    { label: "Görme / Bilişsel Kısıt", text: "İşitsel melodi, yüksek kontrastlı ışık, arayüz gerektirmeyen dahili SIM ve yanlış zaman kilidi." },
+                    { label: "Evde Çocuk Güvenliği", text: "Çocuk korumalı kilit mekanizması ve yetkisiz açılmada uyarı gönderen akıllı kapak." }
+                ]
+            },
+            {
+                badge: "Slayt 14 • Engeller ve Gelecek",
+                title: "Bağlantılı Bakımın Önündeki Engeller ve İnovasyon",
+                subtitle: "Kurulum karmaşasını ortadan kaldıran sensör füzyonu yaklaşımı:",
+                points: [
+                    { label: "Güncel Bariyerler", text: "Yaşlı kullanıcıların Wi-Fi eşleştirmesi ve mobil uygulama kurmak zorunda kalması ciddi terk sebebidir." },
+                    { label: "Çözüm Vizyonu", text: "Tak-çalıştır dahili hücresel bağlantı ve ağırlık + akıllı bardak destekli çoklu doğrulama." }
+                ]
+            },
+            {
+                badge: "Slayt 15 • Yönetici Özeti",
+                title: "Dijital Uyum Reçetesi İçin 3 Temel Sonuç",
+                subtitle: "İlaç uyumsuzluğu bir davranış sorunu değil, bir sistem tasarım sorunudur.",
+                points: [
+                    { label: "1. Donanım Kapasiteye Uymalı", text: "Karmaşık telefon uygulamaları yerine basit sesli ve ışıklı cihazlar tercih edilmelidir." },
+                    { label: "2. Kurulum Sıfır Olmalı", text: "Dahili bağlantı ile yaşlı bireyi teknik ayarlardan kurtaran sistemler benimsenir." },
+                    { label: "3. Doğrulama Gerçek Olmalı", text: "Sadece kapak açılışı değil, ilacın gerçekten alındığı çoklu sensörlerle teyit edilmelidir." }
+                ]
+            }
+        ];
+
+        let currentSlideIndex = 0;
+
+        function renderSlide(index) {
+            const slide = presentationSlides[index];
+            const container = document.getElementById('slideContainer');
+            const counter = document.getElementById('slideCounter');
+            const progressBar = document.getElementById('slideProgressBar');
+            const prevBtn = document.getElementById('prevSlideBtn');
+            const nextBtn = document.getElementById('nextSlideBtn');
+
+            if (!container) return;
+
+            counter.textContent = `Slayt ${index + 1} / ${presentationSlides.length}`;
+            progressBar.style.width = `${((index + 1) / presentationSlides.length) * 100}%`;
+            prevBtn.disabled = index === 0;
+            nextBtn.disabled = index === presentationSlides.length - 1;
+
+            const pointsHtml = slide.points.map(p => `
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200/80 dark:border-slate-800">
+                    <div class="text-xs font-extrabold text-sky-600 dark:text-sky-400 mb-1">${p.label}</div>
+                    <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">${p.text}</p>
+                </div>
+            `).join('');
+
+            container.innerHTML = `
+                <div class="space-y-4">
+                    <span class="inline-block px-3 py-1 rounded-full bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 text-sky-700 dark:text-sky-300 text-xs font-bold">
+                        ${slide.badge}
+                    </span>
+                    <h3 class="text-xl sm:text-2xl lg:text-3xl font-extrabold text-slate-900 dark:text-white leading-snug">
+                        ${slide.title}
+                    </h3>
+                    <p class="text-sm text-slate-600 dark:text-slate-400 max-w-3xl">
+                        ${slide.subtitle}
+                    </p>
+                </div>
+                <div class="grid grid-cols-1 ${slide.points.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-4 mt-6">
+                    ${pointsHtml}
+                </div>
+            `;
+
+            // Noktaları güncelle
+            const dotsContainer = document.getElementById('slideDots');
+            if (dotsContainer) {
+                dotsContainer.innerHTML = presentationSlides.map((_, i) => `
+                    <button onclick="goToSlide(${i})" aria-label="Slayt ${i + 1}" class="h-2 rounded-full transition-all ${i === index ? 'w-6 bg-sky-500' : 'w-2 bg-slate-300 dark:bg-slate-700 hover:bg-sky-400'}"></button>
+                `).join('');
+            }
+        }
+
+        function changeSlide(delta) {
+            const next = currentSlideIndex + delta;
+            if (next >= 0 && next < presentationSlides.length) {
+                currentSlideIndex = next;
+                renderSlide(currentSlideIndex);
+            }
+        }
+
+        function goToSlide(index) {
+            currentSlideIndex = index;
+            renderSlide(currentSlideIndex);
+        }
+
+        /* ---------------------------------------------------------------------
+           B. CANLI SİMÜLASYON MANTIĞI
+           --------------------------------------------------------------------- */
+        let simState = {
+            alarmActive: false,
+            soundEnabled: true,
+            timerMinutes: 30,
+            timerInterval: null,
+            alarmInterval: null,
+            clickStage: 0,
+            sensors: { lid: false, weight: false, ir: false, cup: false }
+        };
+
+        let synth = null;
+        function playTone(freq = 880, dur = "16n") {
+            if (!simState.soundEnabled) return;
+            try {
+                if (!synth) synth = new Tone.Synth({ oscillator: { type: "sine" } }).toDestination();
+                if (Tone.context.state !== 'running') Tone.start();
+                synth.triggerAttackRelease(freq, dur);
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            simState.soundEnabled = !simState.soundEnabled;
+            document.getElementById('soundIcon').setAttribute('data-lucide', simState.soundEnabled ? 'volume-2' : 'volume-x');
+            document.getElementById('soundLabel').textContent = simState.soundEnabled ? 'Ses Açık' : 'Ses Kapalı';
+            if (!simState.soundEnabled) stopSimLoops();
+            lucide.createIcons();
+        }
+
+        function stopSimLoops() {
+            clearInterval(simState.alarmInterval);
+            clearInterval(simState.timerInterval);
+            simState.alarmInterval = null;
+            simState.timerInterval = null;
+        }
+
+        function setDecision(hint, html) {
+            document.getElementById('step-guide-hint').textContent = hint;
+            document.getElementById('decision-text').innerHTML = html;
+        }
+
+        function addNotification(title, body, type = "info") {
+            const container = document.getElementById('mobile-notifications');
+            const time = new Date().toTimeString().slice(0, 5);
+            const styles = {
+                info: "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300",
+                warning: "bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-500/40 text-amber-800 dark:text-amber-200",
+                success: "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-500/40 text-emerald-800 dark:text-emerald-200",
+                danger: "bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-500/40 text-rose-800 dark:text-rose-200"
+            };
+            const card = document.createElement('div');
+            card.className = `p-3 rounded-xl border text-xs ${styles[type]}`;
+            card.innerHTML = `<div class="flex justify-between text-[10px] opacity-80 mb-1 font-bold"><span>${title}</span><span>${time}</span></div><p>${body}</p>`;
+            container.prepend(card);
+        }
+
+        function updateSensorPills() {
+            const list = [
+                { id: 'pill-lid', ok: simState.sensors.lid, label: '1. Kapak Açıldı' },
+                { id: 'pill-weight', ok: simState.sensors.weight, label: '2. İlaç Eksildi' },
+                { id: 'pill-ir', ok: simState.sensors.ir, label: '3. Hazneden Çıktı' },
+                { id: 'pill-cup', ok: simState.sensors.cup, label: '4. Su İçildi' }
+            ];
+            let count = 0;
+            list.forEach(item => {
+                if (item.ok) count++;
+                const el = document.getElementById(item.id);
+                if (item.ok) {
+                    el.className = "p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-500/50 flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold";
+                    el.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"></i><span>${item.label}</span>`;
+                } else {
+                    el.className = "p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-2 text-slate-500 dark:text-slate-400";
+                    el.innerHTML = `<i data-lucide="circle" class="w-3.5 h-3.5 shrink-0"></i><span>${item.label}</span>`;
+                }
+            });
+            document.getElementById('fusion-score').textContent = `${count} / 4 Tamam`;
+            lucide.createIcons();
+
+            if (count === 4 && simState.alarmActive) completeIntakeSuccess();
+        }
+
+        function triggerDoseAlarm() {
+            resetSimulation();
+            simState.alarmActive = true;
+
+            document.getElementById('led-ring').className = "w-7 h-7 rounded-full bg-sky-500 border-2 border-sky-200 anim-led-cyan";
+            document.getElementById('box-card').classList.add('anim-shake', 'border-sky-500');
+            document.getElementById('main-status-title').textContent = "İLAÇ VAKTİ! Hatırlatma Aktif";
+            document.getElementById('main-status-sub').textContent = "Işıklı ve sesli uyarı ile ilaç bekleniyor";
+
+            simState.timerMinutes = 30;
+            document.getElementById('timer-badge').textContent = "Kalan: 30 dk";
+            document.getElementById('timer-badge').className = "font-mono text-xs font-bold px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-700";
+
+            playTone(880, "8n");
+            simState.alarmInterval = setInterval(() => playTone(880, "16n"), 2200);
+            simState.timerInterval = setInterval(() => {
+                simState.timerMinutes--;
+                document.getElementById('timer-badge').textContent = `Kalan: ${simState.timerMinutes} dk`;
+                if (simState.timerMinutes <= 0) fastForwardTimeout();
+            }, 1000);
+
+            setDecision(
+                "Şimdi '2. Sadece Kapağı Aç' veya '3. İlacı Al & Su İç' seçeneğini deneyin",
+                "Sabah ilacı vakti geldi. Cihaz ışık ve sesle uyarı veriyor; hastanın ilacını alması için <strong>30 dakikalık</strong> süre başladı."
+            );
+        }
+
+        function simulateFalsePositive() {
+            if (!simState.alarmActive) triggerDoseAlarm();
+            simState.clickStage = 1;
+            simState.sensors.lid = true;
+            simState.sensors.weight = false;
+            simState.sensors.ir = false;
+
+            document.getElementById('box-card').classList.remove('anim-shake');
+            document.getElementById('box-lid-overlay').classList.add('lid-opened');
+            document.getElementById('lid-badge').className = "text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300";
+            document.getElementById('lid-badge').textContent = "Açık (İlaç İçerde)";
+            updateSensorPills();
+
+            setDecision(
+                "İlaç alınmadığı fark edildi! Şimdi '3. İlacı Al & Su İç' butonuna basın",
+                "<span class='text-amber-600 dark:text-amber-300 font-bold'>Yanlış Onay Engellendi:</span> Kapak açıldı ancak ilaçların kutuda durduğu ağırlık sensörüyle tespit edildi. Cihaz aldanmadı ve hatırlatmaya devam ediyor."
+            );
+
+            addNotification(
+                "Kapak Açıldı (İlaç İçerde)",
+                "Kutu kapağı açıldı fakat ilaç alınmadı. Hastaya hatırlatma devam ediyor.",
+                "warning"
+            );
+        }
+
+        function simulateFullIntake() {
+            simState.sensors = { lid: true, weight: true, ir: true, cup: true };
+            simState.alarmActive = true;
+
+            document.getElementById('box-card').classList.remove('anim-shake');
+            document.getElementById('box-lid-overlay').classList.add('lid-opened');
+            document.getElementById('lid-badge').className = "text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300";
+            document.getElementById('lid-badge').textContent = "Alındı";
+
+            document.getElementById('pills-visual').innerHTML = `
+                <div class="text-emerald-600 dark:text-emerald-400 font-bold text-xs flex items-center gap-1.5">
+                    <i data-lucide="check-circle" class="w-4 h-4"></i>
+                    <span>Hazne Boş</span>
+                </div>
+                <span class="text-[10px] text-slate-500 dark:text-slate-400">3 tablet alındı</span>
+            `;
+
+            document.getElementById('ir-beam-line').className = "h-1.5 w-full ir-line-ok rounded-full";
+            document.getElementById('ir-label').className = "text-emerald-600 dark:text-emerald-400 font-semibold";
+            document.getElementById('ir-label').textContent = "Alım Onaylandı";
+
+            document.getElementById('cup-container').classList.add('cup-tilted');
+            setTimeout(() => document.getElementById('cup-container').classList.remove('cup-tilted'), 900);
+            document.getElementById('water-fill').style.height = "55%";
+            document.getElementById('cup-water-text').textContent = "190 ml (-60 ml)";
+            document.getElementById('cup-imu-text').textContent = "Durum: Su İçildi";
+
+            updateSensorPills();
+        }
+
+        function completeIntakeSuccess() {
+            stopSimLoops();
+            simState.alarmActive = false;
+
+            document.getElementById('led-ring').className = "w-7 h-7 rounded-full bg-emerald-500 border-2 border-emerald-200";
+            document.getElementById('main-status-title').textContent = "Sabah İlacı Güvenle İçildi";
+            document.getElementById('main-status-sub').textContent = "Tüm kontroller tamamlandı • Alarm kapatıldı";
+
+            document.getElementById('timer-badge').textContent = "TAMAMLANDI";
+            document.getElementById('timer-badge').className = "font-mono text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700";
+
+            playTone(523.25, "16n");
+            setTimeout(() => playTone(659.25, "16n"), 120);
+            setTimeout(() => playTone(783.99, "8n"), 240);
+
+            setDecision(
+                "İşlem tamamlandı! Yeni deneme için 'Sıfırla' butonunu kullanabilirsiniz",
+                "<span class='text-emerald-600 dark:text-emerald-400 font-bold'>Tam Doğrulama Sağlandı:</span> İlacın kutudan alındığı ve su ile birlikte içildiği onaylandı. Aile yakınına bilgi iletildi."
+            );
+
+            addNotification(
+                "Sabah Dozu Güvenle İçildi",
+                "Hasta ilaçlarını aldı ve su tüketimi doğrulandı.",
+                "success"
+            );
+        }
+
+        function fastForwardTimeout() {
+            stopSimLoops();
+            simState.alarmActive = false;
+
+            document.getElementById('box-card').classList.remove('anim-shake');
+            document.getElementById('led-ring').className = "w-7 h-7 rounded-full bg-rose-500 border-2 border-rose-200 anim-led-rose";
+            document.getElementById('main-status-title').textContent = "UYARI: İlaç Alınmadı!";
+            document.getElementById('main-status-sub').textContent = "Hasta yakınına acil bildirim ve SMS gönderildi";
+
+            document.getElementById('timer-badge').textContent = "SÜRE DOLDU";
+            document.getElementById('timer-badge').className = "font-mono text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700";
+
+            playTone(440, "4n");
+
+            setDecision(
+                "Uyarı gönderildi. 'Sıfırla' ile başa dönebilirsiniz",
+                "<span class='text-rose-600 dark:text-rose-400 font-bold'>Hasta Yakını Bilgilendirildi:</span> 30 dakika geçmesine rağmen ilaç alınmadığı için cihaz kendi hattı üzerinden hasta yakınına acil SMS ve bildirim gönderdi."
+            );
+
+            addNotification(
+                "ACİL: Sabah İlacı Unutuldu!",
+                "Hasta 30 dakika içinde ilaçlarını almadı. Lütfen hastayı arayarak kontrol ediniz.",
+                "danger"
+            );
+        }
+
+        function handleBoxClick() {
+            if (!simState.alarmActive) triggerDoseAlarm();
+            if (simState.clickStage === 0) {
+                simulateFalsePositive();
+            } else {
+                simState.sensors.lid = true;
+                simState.sensors.weight = true;
+                simState.sensors.ir = true;
+                document.getElementById('box-lid-overlay').classList.add('lid-opened');
+                document.getElementById('lid-badge').className = "text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300";
+                document.getElementById('lid-badge').textContent = "İlaç Alındı";
+                document.getElementById('pills-visual').innerHTML = `<div class="text-emerald-600 dark:text-emerald-400 font-bold text-xs flex items-center gap-1"><i data-lucide="check-circle" class="w-4 h-4"></i> Hazne Boş</div>`;
+                document.getElementById('ir-beam-line').className = "h-1.5 w-full ir-line-ok rounded-full";
+                document.getElementById('ir-label').className = "text-emerald-600 dark:text-emerald-400 font-semibold";
+                document.getElementById('ir-label').textContent = "Alım Onaylandı";
+                updateSensorPills();
+                setDecision("Harika! Şimdi su içme onayı için Akıllı Su Bardağına tıklayın", "İlaçlar kutudan alındı. Şimdi <strong>Akıllı Su Bardağına</strong> tıklayarak su içme adımını tamamlayın.");
+            }
+        }
+
+        function handleCupClick() {
+            if (!simState.alarmActive) triggerDoseAlarm();
+            simState.sensors.cup = true;
+            document.getElementById('cup-container').classList.add('cup-tilted');
+            setTimeout(() => document.getElementById('cup-container').classList.remove('cup-tilted'), 900);
+            document.getElementById('water-fill').style.height = "55%";
+            document.getElementById('cup-water-text').textContent = "190 ml (-60 ml)";
+            document.getElementById('cup-imu-text').textContent = "Durum: Su İçildi";
+            updateSensorPills();
+        }
+
+        function updateEnvironment() {
+            const temp = parseInt(document.getElementById('temp-slider').value, 10);
+            const hum = parseInt(document.getElementById('hum-slider').value, 10);
+            document.getElementById('temp-val').textContent = `${temp}°C`;
+            document.getElementById('hum-val').textContent = `%${hum}`;
+
+            const pill = document.getElementById('env-status-pill');
+            if (temp > 25 || hum > 60) {
+                pill.className = "px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 font-bold";
+                pill.textContent = `Riskli (${temp}°C / %${hum})`;
+                addNotification("Saklama Ortamı Uyarısı", `Kutu içi sıcaklık (${temp}°C) veya nem (%${hum}) ilaçlar için uygun sınırı aştı!`, "warning");
+            } else {
+                pill.className = "px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold";
+                pill.textContent = `Uygun (${temp}°C / %${hum})`;
+            }
+        }
+
+        function resetSimulation() {
+            stopSimLoops();
+            simState.alarmActive = false;
+            simState.clickStage = 0;
+            simState.sensors = { lid: false, weight: false, ir: false, cup: false };
+
+            document.getElementById('box-card').classList.remove('anim-shake', 'border-sky-500');
+            document.getElementById('box-lid-overlay').classList.remove('lid-opened');
+            document.getElementById('cup-container').classList.remove('cup-tilted');
+
+            document.getElementById('led-ring').className = "w-7 h-7 rounded-full bg-slate-300 dark:bg-slate-700 border-2 border-slate-400 dark:border-slate-500 transition-all";
+            document.getElementById('main-status-title').textContent = "Cihaz Beklemede";
+            document.getElementById('main-status-sub').textContent = "Sabah dozu için saat 08:30 bekleniyor";
+
+            document.getElementById('timer-badge').textContent = "08:30:00";
+            document.getElementById('timer-badge').className = "font-mono text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700";
+
+            document.getElementById('lid-badge').className = "text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300";
+            document.getElementById('lid-badge').textContent = "Kapalı";
+
+            document.getElementById('pills-visual').innerHTML = `
+                <div class="flex items-center gap-3">
+                    <span class="w-7 h-3.5 rounded-full bg-gradient-to-r from-sky-500 to-cyan-400 shadow-sm anim-float"></span>
+                    <span class="w-4 h-4 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 shadow-sm anim-float" style="animation-delay: 0.3s;"></span>
+                    <span class="w-7 h-3.5 rounded-full bg-gradient-to-r from-rose-500 to-pink-400 shadow-sm anim-float" style="animation-delay: 0.6s;"></span>
+                </div>
+                <span class="text-[11px] text-slate-600 dark:text-slate-300 font-medium">3 Tablet Hazır</span>
+            `;
+
+            document.getElementById('ir-beam-line').className = "h-1.5 w-full ir-line rounded-full";
+            document.getElementById('ir-label').className = "text-rose-600 dark:text-rose-400 font-semibold";
+            document.getElementById('ir-label').textContent = "Bekliyor";
+
+            document.getElementById('water-fill').style.height = "80%";
+            document.getElementById('cup-water-text').textContent = "250 ml";
+            document.getElementById('cup-imu-text').textContent = "Durum: Masada";
+
+            updateSensorPills();
+            setDecision(
+                "Başlamak için '1. İlaç Vaktini Başlat' butonuna tıklayın",
+                "Cihaz beklemede. Yukarıdaki <strong>1. İlaç Vaktini Başlat</strong> butonuna basarak hastanın ilaç saatini başlatabilirsiniz."
+            );
+        }
+
+        // Başlangıç kurulumu
+        initTheme();
+        renderSlide(0);
+    </script>
+</body>
+</html>
